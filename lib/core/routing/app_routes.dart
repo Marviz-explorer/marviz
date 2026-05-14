@@ -1,20 +1,19 @@
 /// All route paths in MARVIZ AI.
 ///
-/// Centralizing routes here means:
-/// - No typos when navigating (autocomplete catches errors)
-/// - Easy to refactor when paths change
-/// - Single source of truth for the team
+/// Routes are organized in two groups:
+/// 1. Standalone routes (splash, login, signup, etc.) — full-screen, no bottom nav
+/// 2. Main app routes (home, trips, etc.) — inside the bottom nav shell
 class AppRoutes {
   AppRoutes._();
 
-  // Auth flow
+  // -------- Standalone routes (no bottom nav) --------
   static const String splash = '/';
   static const String login = '/login';
   static const String signup = '/signup';
   static const String forgotPassword = '/forgot-password';
   static const String otpVerification = '/otp-verification';
 
-  // Main app
+  // -------- Main app routes (inside MainShell with bottom nav) --------
   static const String home = '/home';
   static const String trips = '/trips';
   static const String community = '/community';
