@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/weekly_stats_section.dart';
 import '../widgets/upcoming_trips_section.dart';
+import '../widgets/subscription_banner.dart';
 
 
 import '../../../../core/routing/app_routes.dart';
@@ -111,6 +112,10 @@ class HomeScreen extends ConsumerWidget {
     _showComingSoon(context, 'Trip details');
   }
 
+  void _onUpgradePressed(BuildContext context) {
+    _showComingSoon(context, 'Subscription upgrade');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userAsync = ref.watch(currentUserProfileProvider);
@@ -207,10 +212,14 @@ class HomeScreen extends ConsumerWidget {
 
                   const SizedBox(height: 28),
 
-                  // Placeholder for remaining chunk (8)
+                  // Chunk 8: Subscription Banner
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _NextChunksPlaceholder(),
+                    child: SubscriptionBanner(
+                      onUpgradeTapped: () => _onUpgradePressed(context),
+                      onProTapped: () => _onUpgradePressed(context),
+                      onPremiumTapped: () => _onUpgradePressed(context),
+                    ),
                   ),
 
                   const SizedBox(height: 32),
@@ -224,34 +233,3 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Temporary placeholder for chunks 6-8. Will be removed when complete.
-class _NextChunksPlaceholder extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.backgroundCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        children: [
-          Icon(
-            Icons.construction_rounded,
-            size: 32,
-            color: AppColors.primaryNeon.withValues(alpha: 0.6),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Subscription Banner Coming Next',
-            style: AppTextStyles.labelMedium.copyWith(
-              color: AppColors.primaryNeon,
-              letterSpacing: 2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
