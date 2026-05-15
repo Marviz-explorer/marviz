@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/weekly_stats_section.dart';
 
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -183,7 +184,12 @@ class HomeScreen extends ConsumerWidget {
 
                   const SizedBox(height: 28),
 
-                  // Placeholder for remaining chunks (6-8)
+                  // Chunk 6: Weekly Stats Section
+                  const WeeklyStatsSection(),
+
+                  const SizedBox(height: 28),
+
+                  // Placeholder for remaining chunks (7-8)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _NextChunksPlaceholder(),
@@ -220,7 +226,7 @@ class _NextChunksPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'WEEKLY STATS & TRIPS COMING',
+            'UPCOMING TRIPS COMING NEXT',
             style: AppTextStyles.labelMedium.copyWith(
               color: AppColors.primaryNeon,
               letterSpacing: 2,
