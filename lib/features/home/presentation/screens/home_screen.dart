@@ -6,15 +6,16 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../auth/presentation/providers/auth_state_provider.dart';
+import '../widgets/bike_connection_card.dart';
 import '../widgets/home_header.dart';
 
 /// MARVIZ AI Home Dashboard.
 ///
 /// Built in chunks:
-/// - Chunk 2 (current): Header with greeting, avatar, notification bell
-/// - Chunk 3: Bike Connection Card
+/// - ✅ Chunk 2: Header (greeting, avatar, notification bell)
+/// - ✅ Chunk 3: Bike Connection Card
 /// - Chunk 4: Speedometer Widget
-/// - Chunk 5: Quick Actions Grid (5 buttons)
+/// - Chunk 5: Quick Actions Grid
 /// - Chunk 6: Weekly Stats horizontal scroll
 /// - Chunk 7: Upcoming Trips section
 /// - Chunk 8: Subscription Banner
@@ -22,7 +23,6 @@ class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   void _onAvatarTapped(BuildContext context) {
-    // Navigate to profile tab
     context.go(AppRoutes.profile);
   }
 
@@ -80,11 +80,19 @@ class HomeScreen extends ConsumerWidget {
                     onNotificationTap: () => _onNotificationTapped(context),
                   ),
 
+                  const SizedBox(height: 8),
+
+                  // Chunk 3: Bike Connection Card
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: BikeConnectionCard(user: user),
+                  ),
+
                   const SizedBox(height: 24),
 
-                  // Placeholder for next chunks
+                  // Placeholder for remaining chunks (4-8)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: _NextChunksPlaceholder(),
                   ),
 
@@ -99,8 +107,7 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Temporary placeholder shown below the header until Chunks 3-8 are built.
-/// Will be removed when the full dashboard is complete.
+/// Temporary placeholder for chunks 4-8. Will be removed when complete.
 class _NextChunksPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -120,7 +127,7 @@ class _NextChunksPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'DASHBOARD IN PROGRESS',
+            'MORE COMING SOON',
             style: AppTextStyles.labelMedium.copyWith(
               color: AppColors.primaryNeon,
               letterSpacing: 2,
@@ -128,7 +135,7 @@ class _NextChunksPlaceholder extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Bike card, speedometer, quick actions, and trip cards coming in the next chunks.',
+            'Speedometer, quick actions, weekly stats, and trip cards in the next chunks.',
             style: AppTextStyles.bodySmall,
             textAlign: TextAlign.center,
           ),
