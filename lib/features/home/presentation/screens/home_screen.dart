@@ -1,72 +1,138 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/widgets/app_logo.dart';
 import '../../../auth/presentation/providers/auth_state_provider.dart';
+import '../widgets/home_header.dart';
 
-/// Home dashboard — Chunk 2 onwards will add: header, bike card,
-/// speedometer, quick actions, weekly stats, upcoming trips, subscription.
+/// MARVIZ AI Home Dashboard.
+///
+/// Built in chunks:
+/// - Chunk 2 (current): Header with greeting, avatar, notification bell
+/// - Chunk 3: Bike Connection Card
+/// - Chunk 4: Speedometer Widget
+/// - Chunk 5: Quick Actions Grid (5 buttons)
+/// - Chunk 6: Weekly Stats horizontal scroll
+/// - Chunk 7: Upcoming Trips section
+/// - Chunk 8: Subscription Banner
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
+
+  void _onAvatarTapped(BuildContext context) {
+    // Navigate to profile tab
+    context.go(AppRoutes.profile);
+  }
+
+  void _onNotificationTapped(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Notifications coming soon'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final userAsync = ref.watch(currentUserProfileProvider);
 
     return Scaffold(
+      backgroundColor: AppColors.backgroundPrimary,
       body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const AppLogo(size: 64, showTagline: false, showText: false),
-                const SizedBox(height: 32),
-                userAsync.when(
-                  data: (user) {
-                    if (user == null) {
-                      return Text('Loading...', style: AppTextStyles.bodyLarge);
-                    }
-                    return Column(
-                      children: [
-                        Text(
-                          'WELCOME, ${user.name.toUpperCase()}',
-                          style: AppTextStyles.headlineSmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          user.bikeName,
-                          style: AppTextStyles.bodyLarge.copyWith(
-                            color: AppColors.primaryNeon,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                  loading: () => const CircularProgressIndicator(
-                    color: AppColors.primaryNeon,
-                  ),
-                  error: (e, _) => Text(
-                    'Error: $e',
-                    style: AppTextStyles.bodyMedium.copyWith(
-                      color: AppColors.error,
-                    ),
-                  ),
+        child: userAsync.when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primaryNeon),
+          ),
+          error: (e, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Failed to load profile: $e',
+                style: AppTextStyles.bodyMedium.copyWith(
+                  color: AppColors.error,
                 ),
-                const SizedBox(height: 32),
-                Text(
-                  'Dashboard coming in next chunks',
-                  style: AppTextStyles.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
-              ],
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
+          data: (user) {
+            if (user == null) {
+              return const Center(
+                child: Text(
+                  'No user data',
+                  style: TextStyle(color: AppColors.textPrimary),
+                ),
+              );
+            }
+
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Chunk 2: Header
+                  HomeHeader(
+                    user: user,
+                    onAvatarTap: () => _onAvatarTapped(context),
+                    onNotificationTap: () => _onNotificationTapped(context),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // Placeholder for next chunks
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: _NextChunksPlaceholder(),
+                  ),
+
+                  const SizedBox(height: 32),
+                ],
+              ),
+            );
+          },
         ),
+      ),
+    );
+  }
+}
+
+/// Temporary placeholder shown below the header until Chunks 3-8 are built.
+/// Will be removed when the full dashboard is complete.
+class _NextChunksPlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.construction_rounded,
+            size: 40,
+            color: AppColors.primaryNeon.withValues(alpha: 0.6),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'DASHBOARD IN PROGRESS',
+            style: AppTextStyles.labelMedium.copyWith(
+              color: AppColors.primaryNeon,
+              letterSpacing: 2,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Bike card, speedometer, quick actions, and trip cards coming in the next chunks.',
+            style: AppTextStyles.bodySmall,
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }
