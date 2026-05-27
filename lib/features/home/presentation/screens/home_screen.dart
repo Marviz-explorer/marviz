@@ -41,7 +41,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _onPlanTripPressed(BuildContext context) {
-    context.go(AppRoutes.trips);
+    context.push(AppRoutes.tripPlanner);
   }
 
   void _onNearbyPetrolPressed(BuildContext context) {
@@ -104,13 +104,7 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  void _onViewAllTrips(BuildContext context) {
-    context.go(AppRoutes.trips);
-  }
-
-  void _onTripTapped(BuildContext context, String tripId) {
-    _showComingSoon(context, 'Trip details');
-  }
+  
 
   void _onUpgradePressed(BuildContext context) {
     _showComingSoon(context, 'Subscription upgrade');
@@ -206,8 +200,8 @@ class HomeScreen extends ConsumerWidget {
 
                   // Chunk 7: Upcoming Trips Section
                   UpcomingTripsSection(
-                    onViewAllTapped: () => _onViewAllTrips(context),
-                    onTripTapped: (tripId) => _onTripTapped(context, tripId),
+                    onViewAllTapped: () => context.go(AppRoutes.trips),
+                    onTripTapped: (_) => context.go(AppRoutes.trips),
                   ),
 
                   const SizedBox(height: 28),
