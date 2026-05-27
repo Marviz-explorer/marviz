@@ -5,11 +5,18 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/entities/trip_plan.dart';
 
-/// Trip Planner results — fuel, cost, stops, hotel suggestions.
+const _monthLabels = [
+  'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN',
+  'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+];
+
+String _shortDate(DateTime d) => '${d.day} ${_monthLabels[d.month - 1]}';
+
+/// Trip Planner results — the AI estimate breakdown for a planned trip.
 ///
-/// STUB — the full breakdown UI lands in Chunk 3. For now it confirms the
-/// trip was created and shows the headline numbers from [TripPlan]'s
-/// computed getters.
+/// Fuel, cost, and stop figures are computed from [TripPlan]'s getters
+/// (real math). Petrol bunks, hotels, and the daily schedule are
+/// illustrative mock suggestions for the MVP — clearly labelled as such.
 class TripResultsScreen extends StatelessWidget {
   final TripPlan trip;
   const TripResultsScreen({super.key, required this.trip});
@@ -26,54 +33,39 @@ class TripResultsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            Text(
-              '${trip.fromLocation.toUpperCase()} → '
-              '${trip.toLocation.toUpperCase()}',
-              style: AppTextStyles.titleLarge,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${trip.distanceKm.toStringAsFixed(0)} km · '
-              '${trip.tripDurationDays} day(s) · '
-              '${trip.maxMembers} rider(s)',
-              style: AppTextStyles.bodyMedium,
-            ),
-            const SizedBox(height: 20),
-            _Line('Fuel needed',
-                '${trip.fuelNeededLitres.toStringAsFixed(1)} L'),
-            _Line('Fuel cost',
-                '₹${trip.fuelCost.toStringAsFixed(0)}'),
-            _Line('Toll estimate',
-                '₹${trip.tollEstimate.toStringAsFixed(0)}'),
-            _Line('Estimated trip cost',
-                '₹${trip.estimatedTripCost.toStringAsFixed(0)}'),
-            _Line('Suggested fuel stops',
-                '${trip.suggestedFuelStops}'),
-            _Line('Ride time (approx)',
-                '${trip.estimatedRideHours.toStringAsFixed(1)} h'),
-            _Line('Within budget',
-                trip.isWithinBudget ? 'Yes' : 'Over budget'),
+            _RouteHero(trip: trip),
+            const SizedBox(height: 24),
+
+            const _SectionLabel('AI ESTIMATE'),
+            const SizedBox(height: 14),
+            _EstimateGrid(trip: trip),
+            const SizedBox(height: 16),
+            _BudgetBar(trip: trip),
+
             const SizedBox(height: 28),
-            Text(
-              'Full breakdown — petrol bunks, hotels, schedule — '
-              'comes in the next step.',
-              style: AppTextStyles.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: TextButton(
-                onPressed: () => context.pop(),
-                child: Text(
-                  'BACK TO TRIPS',
-                  style: AppTextStyles.labelMedium.copyWith(
-                    color: AppColors.primaryNeon,
-                  ),
-                ),
-              ),
-            ),
+
+            const _SectionLabel('PETROL STOPS'),
+            const SizedBox(height: 14),
+            _PetrolStops(trip: trip),
+
+            const SizedBox(height: 28),
+
+            const _SectionLabel('HOTEL SUGGESTIONS'),
+            const SizedBox(height: 14),
+            const _HotelSuggestions(),
+
+            const SizedBox(height: 28),
+
+            const _SectionLabel('DAILY SCHEDULE'),
+            const SizedBox(height: 14),
+            _RideSchedule(trip: trip),
+
+            const SizedBox(height: 28),
+
+            _DoneButton(onTap: () => context.pop()),
           ],
         ),
       ),
@@ -81,27 +73,720 @@ class TripResultsScreen extends StatelessWidget {
   }
 }
 
-/// Simple label-value row for the stub results list.
-class _Line extends StatelessWidget {
-  final String label;
-  final String value;
-  const _Line(this.label, this.value);
+/// Headline card — from → to, dates, distance, members.
+class _RouteHero extends StatelessWidget {
+  final TripPlan trip;
+  const _RouteHero({required this.trip});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: AppColors.cardGradient,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: AppTextStyles.bodyMedium),
+          Row(
+            children: [
+              const Icon(Icons.trip_origin,
+                  size: 16, color: AppColors.primaryNeon),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  trip.fromLocation.toUpperCase(),
+                  style: AppTextStyles.titleMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          // Connector
+          Padding(
+            padding: const EdgeInsets.only(left: 7),
+            child: SizedBox(
+              height: 22,
+              child: Column(
+                children: List.generate(
+                  3,
+                  (_) => Expanded(
+                    child: Container(
+                      width: 2,
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 2,
+                        height: 4,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              const Icon(Icons.place_rounded,
+                  size: 16, color: AppColors.success),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  trip.toLocation.toUpperCase(),
+                  style: AppTextStyles.titleMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _HeroStat(
+                icon: Icons.straighten_rounded,
+                value: '${trip.distanceKm.toStringAsFixed(0)} KM',
+              ),
+              _HeroStat(
+                icon: Icons.calendar_today_rounded,
+                value: '${_shortDate(trip.startDate)}'
+                    ' - ${_shortDate(trip.endDate)}',
+              ),
+              _HeroStat(
+                icon: Icons.group_rounded,
+                value: trip.maxMembers == 1
+                    ? 'Solo'
+                    : '${trip.maxMembers} riders',
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One stat inside the route hero.
+class _HeroStat extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  const _HeroStat({required this.icon, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, size: 18, color: AppColors.primaryNeon),
+          const SizedBox(height: 6),
           Text(
             value,
-            style: AppTextStyles.titleSmall.copyWith(
-              color: AppColors.primaryNeon,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.textSecondary,
+              letterSpacing: 0.5,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 2x2 grid of the core AI estimates.
+class _EstimateGrid extends StatelessWidget {
+  final TripPlan trip;
+  const _EstimateGrid({required this.trip});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _EstimateCard(
+                icon: Icons.local_gas_station_rounded,
+                label: 'FUEL NEEDED',
+                value: trip.fuelNeededLitres.toStringAsFixed(1),
+                unit: 'litres',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _EstimateCard(
+                icon: Icons.payments_rounded,
+                label: 'FUEL COST',
+                value: '₹${trip.fuelCost.toStringAsFixed(0)}',
+                unit: 'at ₹${trip.petrolPricePerLitre.toStringAsFixed(0)}/L',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _EstimateCard(
+                icon: Icons.toll_rounded,
+                label: 'TOLL BUFFER',
+                value: '₹${trip.tollEstimate.toStringAsFixed(0)}',
+                unit: 'approx',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _EstimateCard(
+                icon: Icons.schedule_rounded,
+                label: 'RIDE TIME',
+                value: trip.estimatedRideHours.toStringAsFixed(1),
+                unit: 'hours',
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A single estimate card — icon, big number, label, unit.
+class _EstimateCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final String unit;
+
+  const _EstimateCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.unit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: AppColors.primaryNeon.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 18, color: AppColors.primaryNeon),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: AppTextStyles.headlineSmall,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: AppTextStyles.labelSmall.copyWith(
+              color: AppColors.primaryNeon,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(unit, style: AppTextStyles.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+/// Budget verdict — total estimate vs the rider's own budget.
+class _BudgetBar extends StatelessWidget {
+  final TripPlan trip;
+  const _BudgetBar({required this.trip});
+
+  @override
+  Widget build(BuildContext context) {
+    final within = trip.isWithinBudget;
+    final accent = within ? AppColors.success : AppColors.danger;
+    final ratio = trip.estimatedBudget <= 0
+        ? 1.0
+        : (trip.estimatedTripCost / trip.estimatedBudget).clamp(0.0, 1.0);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                within
+                    ? Icons.check_circle_rounded
+                    : Icons.warning_rounded,
+                size: 20,
+                color: accent,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  within ? 'WITHIN BUDGET' : 'OVER BUDGET',
+                  style: AppTextStyles.labelMedium.copyWith(
+                    color: accent,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              Text(
+                '₹${trip.estimatedTripCost.toStringAsFixed(0)}'
+                ' / ₹${trip.estimatedBudget.toStringAsFixed(0)}',
+                style: AppTextStyles.titleSmall,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: AppColors.backgroundElevated,
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            within
+                ? 'Fuel + toll fit inside your estimated budget.'
+                : 'Fuel + toll exceed your budget — consider raising it.',
+            style: AppTextStyles.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mock petrol bunk suggestions spaced along the route.
+class _PetrolStops extends StatelessWidget {
+  final TripPlan trip;
+  const _PetrolStops({required this.trip});
+
+  static const _brands = [
+    'Indian Oil',
+    'Bharat Petroleum',
+    'HP Petrol Pump',
+    'Shell Fuel Station',
+    'Reliance Petrol',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final stops = trip.suggestedFuelStops;
+
+    if (stops <= 0) {
+      return _InfoCard(
+        icon: Icons.check_circle_outline_rounded,
+        text: 'No refuel stop needed — a full tank covers this distance.',
+      );
+    }
+
+    // Evenly space the suggested stops along the route distance.
+    final segment = trip.distanceKm / (stops + 1);
+
+    return Column(
+      children: List.generate(stops, (i) {
+        final atKm = segment * (i + 1);
+        return Padding(
+          padding: EdgeInsets.only(bottom: i == stops - 1 ? 0 : 12),
+          child: _StopCard(
+            index: i + 1,
+            brand: _brands[i % _brands.length],
+            atKm: atKm,
+          ),
+        );
+      }),
+    );
+  }
+}
+
+/// One petrol stop row.
+class _StopCard extends StatelessWidget {
+  final int index;
+  final String brand;
+  final double atKm;
+
+  const _StopCard({
+    required this.index,
+    required this.brand,
+    required this.atKm,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.primaryNeon.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.local_gas_station_rounded,
+                size: 20, color: AppColors.primaryNeon),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(brand, style: AppTextStyles.titleSmall),
+                Text(
+                  'Stop $index · around ${atKm.toStringAsFixed(0)} km in',
+                  style: AppTextStyles.bodySmall,
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.navigation_rounded,
+              size: 18, color: AppColors.textTertiary),
+        ],
+      ),
+    );
+  }
+}
+
+/// Mock hotel recommendations near the destination.
+class _HotelSuggestions extends StatelessWidget {
+  const _HotelSuggestions();
+
+  static const _hotels = [
+    (name: 'Hillside Rider Inn', stars: 3, price: 1800),
+    (name: 'Highway Comfort Stay', stars: 4, price: 2600),
+    (name: 'Summit View Resort', stars: 5, price: 4200),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < _hotels.length; i++)
+          Padding(
+            padding: EdgeInsets.only(
+                bottom: i == _hotels.length - 1 ? 0 : 12),
+            child: _HotelCard(
+              name: _hotels[i].name,
+              stars: _hotels[i].stars,
+              price: _hotels[i].price,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One hotel recommendation row.
+class _HotelCard extends StatelessWidget {
+  final String name;
+  final int stars;
+  final int price;
+
+  const _HotelCard({
+    required this.name,
+    required this.stars,
+    required this.price,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: AppColors.primaryNeon.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.hotel_rounded,
+                size: 20, color: AppColors.primaryNeon),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: AppTextStyles.titleSmall),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    for (var i = 0; i < 5; i++)
+                      Icon(
+                        i < stars
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        size: 13,
+                        color: AppColors.accentAmber,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                '₹$price',
+                style: AppTextStyles.titleSmall.copyWith(
+                  color: AppColors.primaryNeon,
+                ),
+              ),
+              Text('per night', style: AppTextStyles.bodySmall),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Suggested ride timeline for day one of the trip.
+class _RideSchedule extends StatelessWidget {
+  final TripPlan trip;
+  const _RideSchedule({required this.trip});
+
+  @override
+  Widget build(BuildContext context) {
+    // Build a simple timeline; petrol stop only shown for longer rides.
+    final items = <(String, String, IconData)>[
+      ('6:00 AM', 'Ride starts from ${trip.fromLocation}',
+          Icons.flag_rounded),
+      ('8:30 AM', 'Tea & stretch break', Icons.local_cafe_rounded),
+      if (trip.suggestedFuelStops > 0)
+        ('11:00 AM', 'Petrol stop & quick check',
+            Icons.local_gas_station_rounded),
+      ('1:00 PM', 'Lunch halt', Icons.restaurant_rounded),
+      ('5:00 PM', 'Arrive at ${trip.toLocation} · hotel check-in',
+          Icons.hotel_rounded),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            _ScheduleRow(
+              time: items[i].$1,
+              label: items[i].$2,
+              icon: items[i].$3,
+              isLast: i == items.length - 1,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One row in the daily schedule timeline.
+class _ScheduleRow extends StatelessWidget {
+  final String time;
+  final String label;
+  final IconData icon;
+  final bool isLast;
+
+  const _ScheduleRow({
+    required this.time,
+    required this.label,
+    required this.icon,
+    required this.isLast,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Column(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primaryNeon.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 15, color: AppColors.primaryNeon),
+              ),
+              if (!isLast)
+                Expanded(
+                  child: Container(
+                    width: 2,
+                    color: AppColors.border,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    time,
+                    style: AppTextStyles.labelSmall.copyWith(
+                      color: AppColors.primaryNeon,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(label, style: AppTextStyles.bodyMedium),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Uppercase section label with an orange accent bar.
+class _SectionLabel extends StatelessWidget {
+  final String text;
+  const _SectionLabel(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 16,
+          decoration: BoxDecoration(
+            color: AppColors.primaryNeon,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          text,
+          style: AppTextStyles.labelMedium.copyWith(
+            color: AppColors.primaryNeon,
+            letterSpacing: 2,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Neutral info card used when there is nothing to list.
+class _InfoCard extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _InfoCard({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.backgroundCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: AppColors.success),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: AppTextStyles.bodyMedium),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Full-width "DONE" button returning to the Trips tab.
+class _DoneButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _DoneButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 56,
+          decoration: BoxDecoration(
+            gradient: AppColors.primaryGradient,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.primaryNeon.withValues(alpha: 0.35),
+                blurRadius: 16,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.check_rounded,
+                  size: 22, color: Color(0xFF1A0A00)),
+              const SizedBox(width: 10),
+              Text(
+                'DONE · VIEW MY TRIPS',
+                style: AppTextStyles.labelLarge.copyWith(
+                  color: const Color(0xFF1A0A00),
+                  letterSpacing: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
