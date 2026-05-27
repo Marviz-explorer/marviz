@@ -13,6 +13,9 @@ import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/rewards/presentation/screens/rewards_screen.dart';
 import '../../features/splash/presentation/screens/splash_screen.dart';
 import '../../features/trips/presentation/screens/trips_screen.dart';
+import '../../features/trips/presentation/screens/trip_planner_form_screen.dart';
+import '../../features/trips/presentation/screens/trip_results_screen.dart';
+import '../../features/trips/domain/entities/trip_plan.dart';
 import 'app_routes.dart';
 
 /// MARVIZ AI's router configuration.
@@ -51,6 +54,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.otpVerification,
         name: 'otp-verification',
         builder: (context, state) => const OtpVerificationScreen(),
+      ),
+        GoRoute(
+          path: AppRoutes.tripPlanner,
+          name: 'trip-planner',
+          builder: (context, state) => const TripPlannerFormScreen(),
+        ),
+        GoRoute(
+        path: AppRoutes.tripResults,
+        name: 'trip-results',
+        builder: (context, state) {
+          final trip = state.extra as TripPlan;
+          return TripResultsScreen(trip: trip);
+        },
       ),
 
       // ---- Main app — wrapped in StatefulShellRoute for bottom nav ----

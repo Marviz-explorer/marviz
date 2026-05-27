@@ -19,4 +19,7 @@ class AppRoutes {
   static const String community = '/community';
   static const String rewards = '/rewards';
   static const String profile = '/profile';
+
+  static const String tripPlanner= '/trip-planner';
+  static const String tripResults = '/trip-results';
 }
