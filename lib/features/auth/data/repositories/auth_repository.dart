@@ -162,7 +162,38 @@ class AuthRepository {
 
     return UserModel.fromFirestore(doc);
   }
+  /// Updates editable profile fields for the currently signed-in user.
+  ///
+  /// Only writes to Firestore — Firebase Auth's own user record (email,
+  /// password) is unchanged. Pass null for any field you don't want to
+  /// touch, or use the dedicated setter pattern with [UserModel.copyWith]
+  /// upstream. Throws if no user is signed in or the network call fails.
+  Future<void> updateUserProfile({
+    required String name,
+    required int age,
+    required String phone,
+    required String bikeName,
+    required double bikeMileage,
+    required double fuelTankCapacity,
+  }) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('No user is signed in.');
+    }
 
+    try {
+      await _firestore.collection('users').doc(user.uid).update({
+        'name': name,
+        'age': age,
+        'phone': phone,
+        'bikeName': bikeName,
+        'bikeMileage': bikeMileage,
+        'fuelTankCapacity': fuelTankCapacity,
+      });
+    } catch (e) {
+      throw Exception('Could not save profile: $e');
+    }
+  }
   // ============================================================
   // ERROR MAPPING (Firebase codes → user-friendly messages)
   // ============================================================
