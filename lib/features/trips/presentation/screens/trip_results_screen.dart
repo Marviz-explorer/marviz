@@ -55,7 +55,7 @@ class TripResultsScreen extends StatelessWidget {
 
             const _SectionLabel('HOTEL SUGGESTIONS'),
             const SizedBox(height: 14),
-            const _HotelSuggestions(),
+            _HotelSuggestions(trip: trip),
 
             const SizedBox(height: 28),
 
@@ -478,46 +478,179 @@ class _StopCard extends StatelessWidget {
   }
 }
 
-/// Mock hotel recommendations near the destination.
+/// Destination + budget aware hotel suggestions.
+///
+/// Generates 3 plausible hotels for the trip's destination, scaled to the
+/// rider's budget. Deterministic: same destination + budget → same hotels.
+/// Demo-friendly stand-in for spec Section 12 (which the spec lists as a
+/// future module requiring a real booking API).
 class _HotelSuggestions extends StatelessWidget {
-  const _HotelSuggestions();
-
-  static const _hotels = [
-    (name: 'Hillside Rider Inn', stars: 3, price: 1800),
-    (name: 'Highway Comfort Stay', stars: 4, price: 2600),
-    (name: 'Summit View Resort', stars: 5, price: 4200),
-  ];
+  final TripPlan trip;
+  const _HotelSuggestions({required this.trip});
 
   @override
   Widget build(BuildContext context) {
+    final hotels = _generateHotels(trip);
     return Column(
       children: [
-        for (var i = 0; i < _hotels.length; i++)
+        for (var i = 0; i < hotels.length; i++)
           Padding(
             padding: EdgeInsets.only(
-                bottom: i == _hotels.length - 1 ? 0 : 12),
-            child: _HotelCard(
-              name: _hotels[i].name,
-              stars: _hotels[i].stars,
-              price: _hotels[i].price,
-            ),
+                bottom: i == hotels.length - 1 ? 0 : 12),
+            child: _HotelCard(hotel: hotels[i]),
           ),
       ],
     );
   }
 }
 
-/// One hotel recommendation row.
-class _HotelCard extends StatelessWidget {
+/// One generated hotel listing.
+class _Hotel {
   final String name;
   final int stars;
-  final int price;
-
-  const _HotelCard({
+  final int pricePerNight; // rupees
+  final String distanceLabel; // e.g. "1.2 km from center"
+  final String perk;          // e.g. "Free parking"
+  const _Hotel({
     required this.name,
     required this.stars,
-    required this.price,
+    required this.pricePerNight,
+    required this.distanceLabel,
+    required this.perk,
   });
+}
+
+// ============================================================
+// Hotel generator
+// ============================================================
+
+/// Region buckets keyed off the destination name. Each bucket has a label
+/// (used in hotel names) and a base price multiplier reflecting that
+/// region's typical accommodation cost.
+const Map<String, _Region> _regionMap = {
+  'hill':     _Region(label: 'Hill',     basePrice: 1.0,  perks: ['Mountain view', 'Bonfire', 'Trekking guide']),
+  'beach':    _Region(label: 'Beach',    basePrice: 1.15, perks: ['Sea view', 'Beach access', 'Free breakfast']),
+  'city':     _Region(label: 'City',     basePrice: 0.95, perks: ['Free parking', 'Rooftop lounge', 'Gym']),
+  'heritage': _Region(label: 'Heritage', basePrice: 1.05, perks: ['Heritage suite', 'Guided tour', 'Free breakfast']),
+  'highway':  _Region(label: 'Highway',  basePrice: 0.85, perks: ['Free parking', 'Bike wash', '24-hr food']),
+};
+
+class _Region {
+  final String label;
+  final double basePrice;
+  final List<String> perks;
+  const _Region({
+    required this.label,
+    required this.basePrice,
+    required this.perks,
+  });
+}
+
+/// Maps known destinations to region buckets. Add more as needed — anything
+/// not in this list falls through to 'highway'.
+String _resolveRegion(String destination) {
+  final d = destination.toLowerCase();
+  const hillKeywords = [
+    'ooty', 'coorg', 'kodaikanal', 'yercaud', 'munnar', 'manali',
+    'shimla', 'darjeeling', 'leh', 'gangtok', 'kashmir', 'wayanad',
+    'nainital', 'mussoorie', 'mahabaleshwar', 'lonavala',
+  ];
+  const beachKeywords = [
+    'goa', 'pondicherry', 'puducherry', 'mahabalipuram', 'kovalam',
+    'gokarna', 'varkala', 'digha', 'puri', 'rameshwaram',
+  ];
+  const heritageKeywords = [
+    'jaipur', 'udaipur', 'jodhpur', 'agra', 'varanasi', 'mysuru',
+    'mysore', 'hampi', 'thanjavur', 'madurai', 'tirupati',
+  ];
+  const cityKeywords = [
+    'chennai', 'bengaluru', 'bangalore', 'mumbai', 'pune', 'hyderabad',
+    'delhi', 'kolkata', 'ahmedabad', 'kochi', 'coimbatore',
+  ];
+
+  for (final k in hillKeywords)     { if (d.contains(k)) return 'hill'; }
+  for (final k in beachKeywords)    { if (d.contains(k)) return 'beach'; }
+  for (final k in heritageKeywords) { if (d.contains(k)) return 'heritage'; }
+  for (final k in cityKeywords)     { if (d.contains(k)) return 'city'; }
+  return 'highway';
+}
+
+/// Generates 3 hotels for the trip's destination, scaled to the budget.
+List<_Hotel> _generateHotels(TripPlan trip) {
+  final destClean = trip.toLocation.trim();
+  final destTitle = destClean.isEmpty ? 'Destination' : _titleCase(destClean);
+  final region = _regionMap[_resolveRegion(destClean)]!;
+
+  // Per-night budget = 35% of total trip budget split across nights.
+  final nights = trip.tripDurationDays;
+  final perNightBudget = nights <= 0
+      ? trip.estimatedBudget * 0.35
+      : (trip.estimatedBudget * 0.35) / nights;
+
+  // Three tiers — comfort, premium, luxury — anchored around perNightBudget.
+  // Multipliers are then trimmed by the region's base price so beach trips
+  // don't show ₹600 hotels.
+  final basePrices = <double>[
+    perNightBudget * 0.55,
+    perNightBudget * 0.85,
+    perNightBudget * 1.30,
+  ];
+
+  // Hard floors so prices never look absurd, even if budget is tiny.
+  const floors = [900.0, 1500.0, 2400.0];
+
+  // Hotel name templates — three styles for the three tiers.
+  final names = <String>[
+    '$destTitle ${region.label} Inn',
+    '$destTitle ${region.label} Stay',
+    '$destTitle ${region.label} Resort',
+  ];
+
+  // Stars per tier
+  const tierStars = [3, 4, 5];
+
+  // Distance labels — fixed cadence so they always read believably.
+  const distances = [
+    '2.4 km from center',
+    '1.1 km from center',
+    '0.6 km from center',
+  ];
+
+  // Pick perks deterministically from the region's pool, one per tier.
+  final perks = <String>[
+    region.perks[0],
+    region.perks[1 % region.perks.length],
+    region.perks[2 % region.perks.length],
+  ];
+
+  return List.generate(3, (i) {
+    final raw = basePrices[i] * region.basePrice;
+    // Round to a clean ₹50 increment, with a floor.
+    var price = raw < floors[i] ? floors[i] : raw;
+    price = (price / 50).round() * 50.0;
+    return _Hotel(
+      name: names[i],
+      stars: tierStars[i],
+      pricePerNight: price.toInt(),
+      distanceLabel: distances[i],
+      perk: perks[i],
+    );
+  });
+}
+
+/// 'salem' -> 'Salem', 'new delhi' -> 'New Delhi'.
+String _titleCase(String s) {
+  return s
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+      .join(' ');
+}
+
+/// Hotel card — now also shows distance and perk.
+class _HotelCard extends StatelessWidget {
+  final _Hotel hotel;
+  const _HotelCard({required this.hotel});
 
   @override
   Widget build(BuildContext context) {
@@ -531,42 +664,82 @@ class _HotelCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: AppColors.primaryNeon.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(Icons.hotel_rounded,
-                size: 20, color: AppColors.primaryNeon),
+                size: 22, color: AppColors.primaryNeon),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: AppTextStyles.titleSmall),
-                const SizedBox(height: 2),
+                Text(
+                  hotel.name,
+                  style: AppTextStyles.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
                 Row(
                   children: [
                     for (var i = 0; i < 5; i++)
                       Icon(
-                        i < stars
+                        i < hotel.stars
                             ? Icons.star_rounded
                             : Icons.star_outline_rounded,
                         size: 13,
                         color: AppColors.accentAmber,
                       ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '· ${hotel.distanceLabel}',
+                        style: AppTextStyles.bodySmall,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryNeon.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color:
+                              AppColors.primaryNeon.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Text(
+                        hotel.perk.toUpperCase(),
+                        style: AppTextStyles.labelSmall.copyWith(
+                          color: AppColors.primaryNeon,
+                          fontSize: 9,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '₹$price',
+                '₹${hotel.pricePerNight}',
                 style: AppTextStyles.titleSmall.copyWith(
                   color: AppColors.primaryNeon,
                 ),

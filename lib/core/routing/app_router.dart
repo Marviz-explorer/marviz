@@ -16,6 +16,8 @@ import '../../features/trips/presentation/screens/trips_screen.dart';
 import '../../features/trips/presentation/screens/trip_planner_form_screen.dart';
 import '../../features/trips/presentation/screens/trip_results_screen.dart';
 import '../../features/trips/domain/entities/trip_plan.dart';
+import '../../features/profile/presentation/screens/edit_profile_screen.dart';
+import '../../features/profile/presentation/screens/emergency_contacts_screen.dart';
 import 'app_routes.dart';
 
 /// MARVIZ AI's router configuration.
@@ -67,6 +69,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final trip = state.extra as TripPlan;
           return TripResultsScreen(trip: trip);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.editProfile,
+        name: 'edit-profile',
+        builder: (context, state) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.emergencyContacts,
+        name: 'emergency-contacts',
+        builder: (context, state) => const EmergencyContactsScreen(),
       ),
 
       // ---- Main app — wrapped in StatefulShellRoute for bottom nav ----
